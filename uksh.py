@@ -46,7 +46,7 @@ def createMenu(title, url, today, price_on_lhs):
 
 
 def find_pdf(url, today):
-    res = requests.post(url)
+    res = requests.get(url, timeout=30)
     if res.status_code != 200:
         return None
     kw = today.isocalendar()[1]
@@ -62,7 +62,7 @@ def find_pdf(url, today):
 
 
 def prepare_pdf(url, filename):
-    logger.debug(f"get_pdf")
+    logger.debug(f"prepare_pdf")
     download_pdf(url, filename)
     shutil.copy(filename, "tmp.pdf")
     auto_crop_pdf("tmp.pdf", filename)
