@@ -1,5 +1,6 @@
 import pathlib
 from logging import getLogger
+import functools
 
 logger = getLogger(__name__)
 import os
@@ -35,7 +36,8 @@ def getUKSHMenu(today):
 
 def createMenu(title, url, today, price_on_lhs):
     try:
-        url = find_pdf(url, today)
+        kw = today.isocalendar()[1]
+        url = find_pdf(url, kw)
         menu = Menu(title, url)
         filename = "menu.pdf"
         prepare_pdf(url, filename)
@@ -45,11 +47,11 @@ def createMenu(title, url, today, price_on_lhs):
         return Menu(title, url)
 
 
-def find_pdf(url, today):
+@functools.cache
+def find_pdf(url, kw):
     res = requests.get(url, timeout=30)
     if res.status_code != 200:
         return None
-    kw = today.isocalendar()[1]
     pdf_link = [
         "https://www.uksh.de" + pdf_link[6:-1]
         for pdf_link in re.findall('href="[^"]+.pdf"', res.text)
@@ -69,6 +71,7 @@ def prepare_pdf(url, filename):
     os.remove("tmp.pdf")
 
 
+@functools.cache
 def download_pdf(url, filename):
     logger.debug(f"download_pdf")
     response = requests.get(url)
