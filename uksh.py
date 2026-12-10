@@ -6,6 +6,7 @@ logger = getLogger(__name__)
 import os
 import re
 import shutil
+import time
 
 import fitz  # PyMuPDF
 import numpy as np
@@ -76,6 +77,11 @@ def prepare_pdf(url, filename):
 def download_pdf(url, filename):
     logger.debug(f"download_pdf")
     response = requests.get(url)
+    if response.status_code == 429:
+        timeout = int(response.headers["Retry-After"])
+        logger.debug(f"Retry After {timeout}")
+        time.sleep(timeout)
+        response = requests.get(url)
     with open(filename, "wb") as pdf_file:
         pdf_file.write(response.content)
     return response.status_code
