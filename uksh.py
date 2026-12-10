@@ -65,7 +65,8 @@ def find_pdf(url, kw):
 
 def prepare_pdf(url, filename):
     logger.debug(f"prepare_pdf")
-    download_pdf(url, filename)
+    if download_pdf(url, filename) != 200:
+        raise Exception(f"Failed to download {url}")
     shutil.copy(filename, "tmp.pdf")
     auto_crop_pdf("tmp.pdf", filename)
     os.remove("tmp.pdf")
@@ -75,10 +76,9 @@ def prepare_pdf(url, filename):
 def download_pdf(url, filename):
     logger.debug(f"download_pdf")
     response = requests.get(url)
-    if response.status_code != 200:
-        raise Exception(f"Failed to download {url}")
     with open(filename, "wb") as pdf_file:
         pdf_file.write(response.content)
+    return response.status_code
 
 
 def auto_crop_pdf(input_pdf, output_pdf):
