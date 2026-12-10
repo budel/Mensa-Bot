@@ -39,6 +39,8 @@ def createMenu(title, url, today, price_on_lhs):
     try:
         kw = today.isocalendar()[1]
         url = find_pdf(url, kw)
+        if url == None:
+            raise FileNotFoundError(f"Could not find this week's pdf at {url}")
         menu = Menu(title, url)
         filename = "menu.pdf"
         prepare_pdf(url, filename)
@@ -58,10 +60,8 @@ def find_pdf(url, kw):
         for pdf_link in re.findall('href="[^"]+.pdf"', res.text)
         if f"KW+{kw:0>2}" in pdf_link
     ]
-    if pdf_link == []:
-        raise FileNotFoundError(f"Could not find this week's pdf at {url}")
-    logger.info(f"pdf_link for {url}: {pdf_link[0]}")
-    return pdf_link[0]
+    logger.info(f"pdf_link for {url}: {pdf_link}")
+    return pdf_link[0] if pdf_link != [] else None
 
 
 def prepare_pdf(url, filename):
@@ -77,11 +77,6 @@ def prepare_pdf(url, filename):
 def download_pdf(url, filename):
     logger.debug(f"download_pdf")
     response = requests.get(url)
-    if response.status_code == 429:
-        timeout = int(response.headers["Retry-After"])
-        logger.debug(f"Retry After {timeout}")
-        time.sleep(timeout)
-        response = requests.get(url)
     with open(filename, "wb") as pdf_file:
         pdf_file.write(response.content)
     return response.status_code
