@@ -23,12 +23,12 @@
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [
           python313
+          python313Packages.curl-cffi
           python313Packages.numpy
           python313Packages.pymupdf
           python313Packages.pytesseract
           python313Packages.pytest
           python313Packages.python-dotenv
-          python313Packages.requests
           python313Packages.scikit-image
           tesseract
         ];

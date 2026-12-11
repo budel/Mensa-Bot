@@ -11,7 +11,7 @@ import time
 import fitz  # PyMuPDF
 import numpy as np
 import pytesseract
-import requests
+from curl_cffi import requests
 from skimage.feature import match_template
 from PIL import Image
 
@@ -52,7 +52,7 @@ def createMenu(title, url, today, price_on_lhs):
 
 @functools.cache
 def find_pdf(url, kw):
-    res = requests.get(url, timeout=30)
+    res = requests.get(url, impersonate="chrome124", timeout=30)
     if res.status_code != 200:
         return None
     pdf_link = [
@@ -76,10 +76,10 @@ def prepare_pdf(url, filename):
 @functools.cache
 def download_pdf(url, filename):
     logger.debug(f"download_pdf")
-    response = requests.get(url)
+    res = requests.get(url, impersonate="chrome124", timeout=30)
     with open(filename, "wb") as pdf_file:
-        pdf_file.write(response.content)
-    return response.status_code
+        pdf_file.write(res.content)
+    return res.status_code
 
 
 def auto_crop_pdf(input_pdf, output_pdf):

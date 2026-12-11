@@ -2,7 +2,6 @@ import locale
 import logging
 
 logger = logging.getLogger(__name__)
-import requests
 import json
 from fetch_mensa import fetch_mensa
 from menu import Menu
