@@ -3,6 +3,7 @@ from logging import getLogger
 import functools
 
 logger = getLogger(__name__)
+import calendar
 import os
 import re
 import shutil
@@ -110,6 +111,8 @@ def parse_pdf(today, menu, price_on_lhs, filename="menu.pdf", dpi=300, veggie_in
         page = pdf[0]
         pil_image = preprocessImage(page, dpi=dpi)
         rows, ys = extract_weekday_rows(pil_image)
+        if len(ys) < weekday+1:
+            raise Exception(f"Could not find {calendar.day_name[weekday]} in pdf")
         y = ys[weekday]
         cols, xs = extract_menu_cols(rows[weekday])
         for i, (col, x) in enumerate(zip(cols, xs)):
