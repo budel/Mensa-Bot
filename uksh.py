@@ -189,7 +189,7 @@ def extract_text(pil_image, page, x, y, price_on_lhs, dpi=300):
     rect = fitz.Rect(x[0] * f, y[0] * f, x[1] * f, y[1] * f)
     text = page.get_text(sort=True, clip=rect)
     price = get_price(pil_image, x, y, price_on_lhs, dpi=dpi)
-    is_vegan = get_veggie_by_symbol(pil_image, x, y, price_on_lhs, dpi=dpi)
+    is_vegan = get_veggie_by_symbol(pil_image, x, y, dpi=dpi)
     return filter_text(text), price, is_vegan
 
 
@@ -216,7 +216,7 @@ def get_price(pil_image, x, y, price_on_lhs, dpi=300):
         return text
 
 
-def get_veggie_by_symbol(pil_image, x, y, symbol_on_lhs, dpi=300):
+def get_veggie_by_symbol(pil_image, x, y, dpi=300):
     logger.debug(f"get_veggie_by_symbol")
     veg_symbol = Image.open("veggie_symbol.png")
     for symbol_on_lhs in [False, True]:
