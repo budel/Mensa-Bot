@@ -43,8 +43,8 @@ def createMenu(title, url, today, price_on_lhs):
         if url == None:
             raise FileNotFoundError(f"Could not find this week's pdf at {url}")
         menu = Menu(title, url)
-        prepare_pdf(url, filename)
-        return parse_pdf(today, menu, price_on_lhs, filename=filename)
+        filename_prepped = prepare_pdf(url, filename)
+        return parse_pdf(today, menu, price_on_lhs, filename=filename_prepped)
     except Exception as e:
         logger.debug(f"Error: {e}")
         return Menu(title, url)
@@ -68,9 +68,11 @@ def prepare_pdf(url, filename):
     logger.debug(f"prepare_pdf")
     if download_pdf(url, filename) != 200:
         raise Exception(f"Failed to download {url}")
+    filename_prepped = filename.replace(".pdf", "_prepped.pdf")
     shutil.copy(filename, "tmp.pdf")
-    auto_crop_pdf("tmp.pdf", filename)
+    auto_crop_pdf("tmp.pdf", filename_prepped)
     os.remove("tmp.pdf")
+    return filename_prepped
 
 
 @functools.cache
