@@ -38,11 +38,11 @@ def getUKSHMenu(today):
 def createMenu(title, url, today, price_on_lhs):
     try:
         kw = today.isocalendar()[1]
+        filename = f"menu_{title}_{kw}.pdf"
         url = find_pdf(url, kw)
         if url == None:
             raise FileNotFoundError(f"Could not find this week's pdf at {url}")
         menu = Menu(title, url)
-        filename = "menu.pdf"
         prepare_pdf(url, filename)
         return parse_pdf(today, menu, price_on_lhs, filename=filename)
     except Exception as e:
