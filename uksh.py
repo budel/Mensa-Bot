@@ -161,22 +161,22 @@ def extract_menu_cols(row):
 
 def get_biggest_boundaries(boundaries):
     logger.debug(f"get_biggest_boundaries {boundaries}")
-    # we assume that our rows/column are bigger than the first row/column
+    # we assume that our rows/column are bigger than 100px
     diffs = np.diff(boundaries)
-    start = [b for d, b in sorted(zip(diffs, boundaries), reverse=True) if d > diffs[0]]
-    end = [
-        b for d, b in sorted(zip(diffs, boundaries[1:]), reverse=True) if d > diffs[0]
-    ]
+    start = [b for d, b in sorted(zip(diffs, boundaries), reverse=True) if d > 100]
+    end = [b for d, b in sorted(zip(diffs, boundaries[1:]), reverse=True) if d > 100]
     return list(zip(start, end))
 
 
 def detect_boundaries(image, axis):
-    logger.debug(f"detect_boundaries {image}, {axis}")
+    logger.debug(f"detect_boundaries {axis}")
+    # mode = most common grayvalue along axis
     modes = np.apply_along_axis(mode, axis, image)
     previous_pixel = modes[0]
     boundaries = []
     for i, current_pixel in enumerate(modes):
-        if previous_pixel != current_pixel:
+        # has to be > 1% of 256 grayvalues more different
+        if abs(int(previous_pixel) - int(current_pixel)) > 3:
             boundaries.append(i)
             previous_pixel = current_pixel
 
