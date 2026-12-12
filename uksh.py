@@ -147,8 +147,6 @@ def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
     biggest_rows = sorted(get_weekday_boundaries(row_boundaries))
-    # manually expand ~70px to include the price row
-    biggest_rows = [(start, end + 70) for start, end in biggest_rows]
     return [
         pil_image.crop((0, upper, pil_image.width, lower))
         for (upper, lower) in biggest_rows
@@ -171,7 +169,6 @@ def get_weekday_boundaries(boundaries):
     return [(start, end) for (start, end) in boundaries if end - start > 150]
 
 
-
 def detect_boundaries(image, axis):
     logger.debug(f"detect_boundaries {axis}")
     # mode = most common grayvalue along axis
@@ -192,7 +189,9 @@ def detect_boundaries(image, axis):
     for start, end in zip(boundaries, boundaries[1:]):
         if not is_predominantly_white(image, axis, start, end):
             filtered_bounds.append((start, end))
-    return filtered_bounds
+
+    # include gap to next boundary
+    return [(b0[0], b1[0]) for b0, b1 in zip(filtered_bounds, filtered_bounds[1:])]
 
 
 def mode(a):
