@@ -144,8 +144,9 @@ def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
     biggest_rows = get_weekday_boundaries(row_boundaries)
+    # manually expand ~70px to include the price row
     return [
-        pil_image.crop((0, upper, pil_image.width, lower))
+        pil_image.crop((0, upper, pil_image.width, lower+70))
         for (upper, lower) in sorted(biggest_rows)
     ], sorted(biggest_rows)
 
@@ -161,8 +162,9 @@ def extract_menu_cols(row):
 
 def get_weekday_boundaries(boundaries):
     logger.debug(f"get_weekday_boundaries {boundaries}")
-    # we assume that our rows/column size are bigger than 150px
+    # assume that our rows/column size are bigger than 150px
     return [(start, end) for (start, end) in boundaries if end - start > 150]
+
 
 
 def detect_boundaries(image, axis):
