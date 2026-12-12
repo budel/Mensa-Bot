@@ -26,7 +26,7 @@ def getMFCMenu(today):
     global logger
     logger = getLogger(__name__ + "_mfc")
     logger.debug("getMFCMenu called")
-    return createMenu("MFC Cafeteria", MFC_URL, today, price_on_lhs=False)
+    return createMenu("MFC Cafeteria", MFC_URL, today, price_on_lhs=True)
 
 
 def getUKSHMenu(today):
