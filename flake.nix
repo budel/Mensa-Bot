@@ -36,8 +36,8 @@
       devShells.mini = pkgs.mkShell {
         packages = with pkgs; [
           python313
+          python313Packages.curl-cffi
           python313Packages.python-dotenv
-          python313Packages.requests
         ];
       };
       devShells.mensa-api = pkgs.mkShell {

@@ -40,11 +40,11 @@ def createMenu(title, url, today, price_on_lhs):
     try:
         kw = today.isocalendar()[1]
         filename = f"menu_{title}_{kw}.pdf"
-        url = find_pdf(url, kw)
-        if url == None:
+        pdf_url = find_pdf(url, kw)
+        if pdf_url == None:
             raise FileNotFoundError(f"Could not find this week's pdf at {url}")
-        menu = Menu(title, url)
-        filename_prepped = prepare_pdf(url, filename)
+        menu = Menu(title, pdf_url)
+        filename_prepped = prepare_pdf(pdf_url, filename)
         return parse_pdf(today, menu, price_on_lhs, filename=filename_prepped)
     except Exception as e:
         logger.debug(f"Error: {e}")

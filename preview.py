@@ -1,6 +1,6 @@
 import os
 
-import requests
+from curl_cffi import requests
 from dotenv import load_dotenv
 
 from menu import Menu

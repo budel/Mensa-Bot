@@ -6,7 +6,7 @@ logging.basicConfig(
     filename="mensa_bot.log", encoding="utf-8", filemode="w+", level=logging.DEBUG
 )
 import os
-import requests
+from curl_cffi import requests
 
 from dotenv import load_dotenv
 
