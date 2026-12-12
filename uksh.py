@@ -89,19 +89,23 @@ def auto_crop_pdf(input_pdf, output_pdf):
     logger.debug(f"auto_crop_pdf")
     doc = fitz.open(input_pdf)
     for page in doc:
-        blocks = page.get_text("dict")["blocks"]
+        # get every block of text, excluding images
+        blocks = page.get_text("dict", flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
 
         # Calculate minimal rect containing all text
-        new_rect = fitz.Rect(10000, 10000, 0, 0)
+        new_rect = fitz.Rect(blocks[0]["bbox"])
         for block in blocks:
+            texts = [span["text"] for line in block["lines"] for span in line["spans"]]
+            # ignore empty text and specific text at bottom of page
+            if (not any(t.strip() for t in texts)
+                or any("iss besser!" in t for t in texts)
+                or any("Änderungen vorbehalten" in t for t in texts)
+                or any("BIO DE-ÖKO-034" in t for t in texts)
+                or any("veganes Gericht" in t for t in texts)):
+                continue
             r = fitz.Rect(block["bbox"])
             new_rect.include_rect(r)
 
-        # exclude everything below following text
-        end_rect = page.search_for("Änderungen vorbehalten")
-        end_rect += page.search_for("BIO DE-ÖKO-034")
-        end_rect += page.search_for("veganes Gericht")
-        new_rect.y1 = np.min([r.y0 for r in end_rect])
         # Update page cropbox
         page.set_cropbox(new_rect)
     doc.save(output_pdf)
