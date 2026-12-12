@@ -146,7 +146,8 @@ def preprocessImage(page, dpi=300):
 def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
-    biggest_rows = sorted(get_weekday_boundaries(row_boundaries))
+    w, h = Image.open("veggie_symbol.png").size
+    biggest_rows = sorted(get_weekday_boundaries(row_boundaries, h * 2))
     return [
         pil_image.crop((0, upper, pil_image.width, lower))
         for (upper, lower) in biggest_rows
@@ -156,17 +157,18 @@ def extract_weekday_rows(pil_image):
 def extract_menu_cols(row):
     logger.debug(f"extract_menu_cols {row}")
     col_boundaries = detect_boundaries(np.asarray(row), 0)
-    biggest_cols = sorted(get_weekday_boundaries(col_boundaries))
+    w, h = Image.open("veggie_symbol.png").size
+    biggest_cols = sorted(get_weekday_boundaries(col_boundaries, w * 4))
     return [
         row.crop((left, 0, right, row.height))
         for (left, right) in biggest_cols
     ], biggest_cols
 
 
-def get_weekday_boundaries(boundaries):
+def get_weekday_boundaries(boundaries, threshold):
     logger.debug(f"get_weekday_boundaries {boundaries}")
-    # assume that our rows/column size are bigger than 150px
-    return [(start, end) for (start, end) in boundaries if end - start > 150]
+    # assume that our rows/column size are bigger than threshold
+    return [(start, end) for (start, end) in boundaries if end - start > threshold]
 
 
 def detect_boundaries(image, axis):
@@ -257,7 +259,10 @@ def get_veggie_by_symbol(pil_image, x, y, dpi=300):
             veg_symbol_resized = veg_symbol.resize(
                 (int(veg_symbol.width * scale), int(veg_symbol.height * scale))
             )
-            result = match_template(np.asarray(cell), np.asarray(veg_symbol_resized))
+            try:
+                result = match_template(np.asarray(cell), np.asarray(veg_symbol_resized))
+            except ValueError:
+                continue
             if bool(np.max(result) > 0.9):
                 return True
     return False
