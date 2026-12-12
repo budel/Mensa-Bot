@@ -99,7 +99,9 @@ def auto_crop_pdf(input_pdf, output_pdf):
 
         # exclude everything below following text
         end_rect = page.search_for("Änderungen vorbehalten")
-        new_rect.y1 = end_rect[0].y0
+        end_rect += page.search_for("BIO DE-ÖKO-034")
+        end_rect += page.search_for("veganes Gericht")
+        new_rect.y1 = np.min([r.y0 for r in end_rect])
         # Update page cropbox
         page.set_cropbox(new_rect)
     doc.save(output_pdf)
