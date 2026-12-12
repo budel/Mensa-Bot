@@ -71,6 +71,7 @@ def test_detect_boundaries_rows_and_cols():
         ("-\n\nPasta\nÖffnungszeiten\n12.12.2026", ["Pasta"]),
         ("Vegetarisch\nVeggiepfanne", ["Veggiepfanne"]),
         ("Änderungen vorbehalten\nSalat", ["Salat"]),
+        ("                 g\nBergkäsenocken", ["Bergkäsenocken"]),
     ],
 )
 def test_filter_text(raw, expected):
@@ -188,6 +189,7 @@ def test_parse_pdf_on_committed_sample_monday(title, filename):
     )
     assert len(menu.items) == 3
     names = [" ".join(i.name.split()) for i in menu.items]
+    assert all(not n.startswith("g ") for n in names)
     assert any("Hähnchen Cordon Bleu" in n for n in names)
     assert any("Königsberger Klopse" in n for n in names)
     # exactly the veggie column (index 2, veggie_index default) is vegetarian

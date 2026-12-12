@@ -282,8 +282,11 @@ def filter_text(text):
     lines = text.splitlines()
     exclude = r"\d+|Wochentag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Speiseplan MFC Cafeteria|Speiseplan Bistro|/|Änderungen vorbehalten|MFC Cafeteria|Campus Lübeck|Zusatzgericht|Vegetarisch|Öffnungszeiten"
     filtered_text = [
-        line
+        line.strip()
         for line in lines
-        if line != "" and line != "-" and not re.search(exclude, line)
+        if line.strip() != ""
+        and line.strip() != "-"
+        and len(line.strip()) > 1
+        and not re.search(exclude, line)
     ]
     return filtered_text
