@@ -146,22 +146,23 @@ def preprocessImage(page, dpi=300):
 def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
-    biggest_rows = get_weekday_boundaries(row_boundaries)
+    biggest_rows = sorted(get_weekday_boundaries(row_boundaries))
     # manually expand ~70px to include the price row
     biggest_rows = [(start, end + 70) for start, end in biggest_rows]
     return [
         pil_image.crop((0, upper, pil_image.width, lower))
-        for (upper, lower) in sorted(biggest_rows)
-    ], sorted(biggest_rows)
+        for (upper, lower) in biggest_rows
+    ], biggest_rows
 
 
 def extract_menu_cols(row):
     logger.debug(f"extract_menu_cols {row}")
     col_boundaries = detect_boundaries(np.asarray(row), 0)
-    biggest_cols = get_weekday_boundaries(col_boundaries)
+    biggest_cols = sorted(get_weekday_boundaries(col_boundaries))
     return [
-        row.crop((left, 0, right, row.height)) for (left, right) in sorted(biggest_cols)
-    ], sorted(biggest_cols)
+        row.crop((left, 0, right, row.height))
+        for (left, right) in biggest_cols
+    ], biggest_cols
 
 
 def get_weekday_boundaries(boundaries):
