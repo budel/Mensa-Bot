@@ -161,12 +161,8 @@ def extract_menu_cols(row):
 
 def get_weekday_boundaries(boundaries):
     logger.debug(f"get_weekday_boundaries {boundaries}")
-    # we assume that our rows/column sizw are the most common
-    diffs = np.diff(boundaries)
-    median = np.median(diffs)
-    start = [b for d, b in sorted(zip(diffs, boundaries), reverse=True) if d > median]
-    end = [b for d, b in sorted(zip(diffs, boundaries[1:]), reverse=True) if d > median]
-    return list(zip(start, end))
+    # we assume that our rows/column size are bigger than 150px
+    return [(start, end) for (start, end) in boundaries if end - start > 150]
 
 
 def detect_boundaries(image, axis):
@@ -174,23 +170,34 @@ def detect_boundaries(image, axis):
     # mode = most common grayvalue along axis
     modes = np.apply_along_axis(mode, axis, image)
     previous_pixel = modes[0]
-    boundaries = []
-    previous_bound = 0
+    boundaries = [0]
     for i, current_pixel in enumerate(modes):
         # has to be > 1% of 256 grayvalues more different
         if abs(int(previous_pixel) - int(current_pixel)) > 3:
-            # ignore snall rows/columns (1% of image size)
-            if i > previous_bound + 0.01 * np.shape(image)[axis]:
+            # ignore small rows/cols (1% of image size)
+            if i > boundaries[-1] + 0.01 * np.shape(image)[axis]:
                 boundaries.append(i)
             previous_pixel = current_pixel
-            previous_bound = i
+    boundaries.append(i)
 
-    return [0] + boundaries + [len(modes)]
+    # remove white ones
+    filtered_bounds = []
+    for start, end in zip(boundaries, boundaries[1:]):
+        if not is_predominantly_white(image, axis, start, end):
+            filtered_bounds.append((start, end))
+    return filtered_bounds
 
 
 def mode(a):
     u, c = np.unique(a, return_counts=True)
     return u[c.argmax()]
+
+
+def is_predominantly_white(image, axis, start, end):
+    if axis == 0:
+        return mode(image[:,start:end]) > 230
+    else:
+        return mode(image[start:end]) > 230
 
 
 def extract_text(pil_image, page, x, y, price_on_lhs, dpi=300):
