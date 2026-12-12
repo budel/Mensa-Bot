@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 from typing import Dict, Any
 
 
@@ -8,7 +8,7 @@ class MenuItem:
         self,
         name: str,
         price: str,
-        date: datetime,
+        date: date,
         vegetarian: bool,
         vegan: bool,
     ):
@@ -54,7 +54,7 @@ class MenuItem:
             price=data["price"],
             vegetarian=data["vegetarian"],
             vegan=data["vegan"],
-            date=datetime.fromisoformat(data["date"]),
+            date=date.fromisoformat(data["date"]),
         )
 
 
@@ -73,7 +73,7 @@ class Menu:
         self,
         name: str,
         price: str,
-        date: datetime,
+        date: date,
         vegetarian: bool = False,
         vegan: bool = False,
     ) -> None:
@@ -115,13 +115,5 @@ class Menu:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Menu":
         menu = cls(title=data["title"], url=data["url"])
-        # Add each item from the dictionary to the menu
-        for item in data["items"]:
-            menu.add_item(
-                item["name"],
-                item["price"],
-                item["date"],
-                item["vegetarian"],
-                item["vegan"],
-            )
+        menu.items = [MenuItem.from_dict(item) for item in data["items"]]
         return menu

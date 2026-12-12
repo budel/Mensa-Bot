@@ -46,7 +46,7 @@ def main():
 
 def parse_menu(message, all_menus):
     logger.debug(f"parse_menu")
-    today = datetime.date.today().isoformat()
+    today = datetime.date.today()
 
     for daily_menus in all_menus:
         for menu_dict in daily_menus:
