@@ -22,22 +22,22 @@
     {
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [
-          python313
-          python313Packages.curl-cffi
-          python313Packages.numpy
-          python313Packages.pymupdf
-          python313Packages.pytesseract
-          python313Packages.pytest
-          python313Packages.python-dotenv
-          python313Packages.scikit-image
+          python314
+          python314Packages.curl-cffi
+          python314Packages.numpy
+          python314Packages.pymupdf
+          python314Packages.pytesseract
+          python314Packages.pytest
+          python314Packages.python-dotenv
+          python314Packages.scikit-image
           tesseract
         ];
       };
       devShells.mini = pkgs.mkShell {
         packages = with pkgs; [
-          python313
-          python313Packages.curl-cffi
-          python313Packages.python-dotenv
+          python314
+          python314Packages.curl-cffi
+          python314Packages.python-dotenv
         ];
       };
       devShells.mensa-api = pkgs.mkShell {

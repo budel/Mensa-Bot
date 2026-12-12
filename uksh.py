@@ -9,7 +9,7 @@ import re
 import shutil
 import time
 
-import fitz  # PyMuPDF
+import pymupdf
 import numpy as np
 import pytesseract
 from curl_cffi import requests
@@ -87,13 +87,13 @@ def download_pdf(url, filename):
 
 def auto_crop_pdf(input_pdf, output_pdf):
     logger.debug(f"auto_crop_pdf")
-    doc = fitz.open(input_pdf)
+    doc = pymupdf.open(input_pdf)
     for page in doc:
         # get every block of text, excluding images
-        blocks = page.get_text("dict", flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
+        blocks = page.get_text("dict", flags = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES)["blocks"]
 
         # Calculate minimal rect containing all text
-        new_rect = fitz.Rect(blocks[0]["bbox"])
+        new_rect = pymupdf.Rect(blocks[0]["bbox"])
         for block in blocks:
             texts = [span["text"] for line in block["lines"] for span in line["spans"]]
             # ignore empty text and specific text at bottom of page
@@ -103,7 +103,7 @@ def auto_crop_pdf(input_pdf, output_pdf):
                 or any("BIO DE-ÖKO-034" in t for t in texts)
                 or any("veganes Gericht" in t for t in texts)):
                 continue
-            r = fitz.Rect(block["bbox"])
+            r = pymupdf.Rect(block["bbox"])
             new_rect.include_rect(r)
 
         # Update page cropbox
@@ -115,7 +115,7 @@ def auto_crop_pdf(input_pdf, output_pdf):
 def parse_pdf(today, menu, price_on_lhs, filename="menu.pdf", dpi=300, veggie_index=2):
     logger.debug(f"parse_pdf")
     weekday = today.weekday()
-    with fitz.open(filename) as pdf:
+    with pymupdf.open(filename) as pdf:
         assert pdf.page_count > 0
         page = pdf[0]
         pil_image = preprocessImage(page, dpi=dpi)
@@ -223,7 +223,7 @@ def is_predominantly_white(image, axis, start, end):
 def extract_text(pil_image, page, x, y, price_on_lhs, dpi=300):
     logger.debug(f"extract_text")
     f = 72 / dpi
-    rect = fitz.Rect(x[0] * f, y[0] * f, x[1] * f, y[1] * f)
+    rect = pymupdf.Rect(x[0] * f, y[0] * f, x[1] * f, y[1] * f)
     text = page.get_text(sort=True, clip=rect)
     price = get_price(pil_image, x, y, price_on_lhs, dpi=dpi)
     is_vegan = get_veggie_by_symbol(pil_image, x, y, dpi=dpi)
