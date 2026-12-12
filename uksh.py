@@ -143,7 +143,7 @@ def preprocessImage(page, dpi=300):
 def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
-    biggest_rows = get_biggest_boundaries(row_boundaries)
+    biggest_rows = get_weekday_boundaries(row_boundaries)
     return [
         pil_image.crop((0, upper, pil_image.width, lower))
         for (upper, lower) in sorted(biggest_rows)
@@ -153,18 +153,19 @@ def extract_weekday_rows(pil_image):
 def extract_menu_cols(row):
     logger.debug(f"extract_menu_cols {row}")
     col_boundaries = detect_boundaries(np.asarray(row), 0)
-    biggest_cols = get_biggest_boundaries(col_boundaries)
+    biggest_cols = get_weekday_boundaries(col_boundaries)
     return [
         row.crop((left, 0, right, row.height)) for (left, right) in sorted(biggest_cols)
     ], sorted(biggest_cols)
 
 
-def get_biggest_boundaries(boundaries):
-    logger.debug(f"get_biggest_boundaries {boundaries}")
-    # we assume that our rows/column are bigger than 100px
+def get_weekday_boundaries(boundaries):
+    logger.debug(f"get_weekday_boundaries {boundaries}")
+    # we assume that our rows/column sizw are the most common
     diffs = np.diff(boundaries)
-    start = [b for d, b in sorted(zip(diffs, boundaries), reverse=True) if d > 100]
-    end = [b for d, b in sorted(zip(diffs, boundaries[1:]), reverse=True) if d > 100]
+    median = np.median(diffs)
+    start = [b for d, b in sorted(zip(diffs, boundaries), reverse=True) if d > median]
+    end = [b for d, b in sorted(zip(diffs, boundaries[1:]), reverse=True) if d > median]
     return list(zip(start, end))
 
 
@@ -174,11 +175,15 @@ def detect_boundaries(image, axis):
     modes = np.apply_along_axis(mode, axis, image)
     previous_pixel = modes[0]
     boundaries = []
+    previous_bound = 0
     for i, current_pixel in enumerate(modes):
         # has to be > 1% of 256 grayvalues more different
         if abs(int(previous_pixel) - int(current_pixel)) > 3:
-            boundaries.append(i)
+            # ignore snall rows/columns (1% of image size)
+            if i > previous_bound + 0.01 * np.shape(image)[axis]:
+                boundaries.append(i)
             previous_pixel = current_pixel
+            previous_bound = i
 
     return [0] + boundaries + [len(modes)]
 
