@@ -190,7 +190,7 @@ def detect_boundaries(image, axis):
         # has to be > 1% of 256 grayvalues more different
         if abs(int(previous_pixel) - int(current_pixel)) > 3:
             # ignore small rows/cols (1% of image size)
-            if i > boundaries[-1] + 0.01 * np.shape(image)[axis]:
+            if i > boundaries[-1] + 0.01 * len(modes):
                 boundaries.append(i)
             previous_pixel = current_pixel
     boundaries.append(i)
