@@ -1,0 +1,198 @@
+"""Tests for uksh.py (MFC Cafeteria / UKSH Bistro PDF parsing).
+
+Replaces the old test_parser.py, which used the pre-refactor API
+(MFC_WIDTH/MFC_HEIGHT/... constants and the old parse_pdf/find_pdf
+signatures) and had no assertions. Network access is mocked; the one
+integration test parses the committed, already-cropped sample PDFs
+(menu_*_51_prepped.pdf) and is fully offline.
+"""
+
+import datetime
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import uksh
+from menu import Menu
+
+REPO = Path(__file__).parent
+MONDAY_KW51 = datetime.date(2026, 12, 14)  # Monday of ISO week 51
+
+
+# ---------------------------------------------------------------- helpers
+
+def test_mode_picks_most_frequent_value():
+    assert uksh.mode(np.array([3, 3, 1, 2])) == 3
+
+
+def test_get_weekday_boundaries_applies_strict_threshold():
+    boundaries = [(0, 49), (50, 101), (200, 250)]  # widths 49, 51, 50
+    assert uksh.get_weekday_boundaries(boundaries, 50) == [(50, 101)]
+
+
+def test_is_predominantly_white():
+    image = np.full((100, 100), 255, np.uint8)
+    image[40:60] = 0
+    assert uksh.is_predominantly_white(image, 1, 0, 40)      # white band
+    assert not uksh.is_predominantly_white(image, 1, 40, 60)  # black band
+    assert uksh.is_predominantly_white(image.T.copy(), 0, 0, 40)
+
+
+def banded_image(axis_size=500, bands=5):
+    image = np.full((axis_size, 200), 255, np.uint8)
+    for i in range(bands):
+        start = i * (axis_size // bands) + 10
+        image[start:start + 40] = 0
+    return image
+
+
+def test_detect_boundaries_rows_and_cols():
+    image = banded_image()
+    rows = uksh.detect_boundaries(image, 1)
+    assert len(rows) == 5
+    assert rows[0][0] == 10
+    assert rows[-1][1] == image.shape[0] - 1
+    col_image = np.full((200, 500), 255, np.uint8)
+    for i in range(5):
+        start = i * 100 + 10
+        col_image[:, start:start + 40] = 0
+    cols = uksh.detect_boundaries(col_image, 0)
+    assert len(cols) == 5
+    assert cols[0][0] == 10
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Montag\nTomatensuppe\n", ["Tomatensuppe"]),
+        ("Speiseplan MFC Cafeteria\nCampus Lübeck\nSuppe", ["Suppe"]),
+        ("-\n\nPasta\nÖffnungszeiten\n12.12.2026", ["Pasta"]),
+        ("Vegetarisch\nVeggiepfanne", ["Veggiepfanne"]),
+        ("Änderungen vorbehalten\nSalat", ["Salat"]),
+    ],
+)
+def test_filter_text(raw, expected):
+    assert uksh.filter_text(raw) == expected
+
+
+# ---------------------------------------------------------------- find_pdf
+
+class FakeResponse:
+    def __init__(self, status_code, text=""):
+        self.status_code = status_code
+        self.text = text
+
+
+PAGE_HTML = """
+<html><body>
+<a href="/media/KW+51+Speiseplan+MFC.pdf">diese Woche</a>
+<a href="/media/KW+52+Speiseplan+MFC.pdf">nächste Woche</a>
+<a href="/media/sonstiges.pdf">sonstiges</a>
+</body></html>
+"""
+
+
+@pytest.fixture(autouse=True)
+def _clear_find_pdf_cache():
+    # some tests monkeypatch uksh.find_pdf with a plain lambda
+    getattr(uksh.find_pdf, "cache_clear", lambda: None)()
+    yield
+    getattr(uksh.find_pdf, "cache_clear", lambda: None)()
+
+
+def stub_http(monkeypatch, response):
+    monkeypatch.setattr(
+        uksh.requests, "get", lambda url, impersonate=None, timeout=None: response
+    )
+
+
+def test_find_pdf_picks_matching_week(monkeypatch):
+    stub_http(monkeypatch, FakeResponse(200, PAGE_HTML))
+    assert uksh.find_pdf(uksh.MFC_URL, 51) == (
+        "https://www.uksh.de/media/KW+51+Speiseplan+MFC.pdf"
+    )
+    uksh.find_pdf.cache_clear()
+    assert uksh.find_pdf(uksh.MFC_URL, 52) == (
+        "https://www.uksh.de/media/KW+52+Speiseplan+MFC.pdf"
+    )
+    uksh.find_pdf.cache_clear()
+    assert uksh.find_pdf(uksh.MFC_URL, 5) is None  # no KW+05 link on the page
+
+
+def test_find_pdf_non_200_and_empty_page(monkeypatch):
+    stub_http(monkeypatch, FakeResponse(404, PAGE_HTML))
+    assert uksh.find_pdf(uksh.MFC_URL, 51) is None
+    uksh.find_pdf.cache_clear()
+    stub_http(monkeypatch, FakeResponse(200, "<html>keine PDFs</html>"))
+    assert uksh.find_pdf(uksh.MFC_URL, 51) is None
+
+
+# ---------------------------------------------------------------- createMenu
+
+def test_create_menu_without_pdf_returns_empty_menu_with_original_url(monkeypatch):
+    # Regression: the fallback used to store url=None (the find_pdf result),
+    # which landed as "url": null in public/menus.json.
+    monkeypatch.setattr(uksh, "find_pdf", lambda url, kw: None)
+    menu = uksh.createMenu("MFC Cafeteria", uksh.MFC_URL, MONDAY_KW51, price_on_lhs=True)
+    assert menu.is_empty()
+    assert menu.title == "MFC Cafeteria"
+    assert menu.url == uksh.MFC_URL
+
+
+def test_create_menu_success_path(monkeypatch):
+    monkeypatch.setattr(uksh, "find_pdf", lambda url, kw: "https://www.uksh.de/m.pdf")
+    monkeypatch.setattr(uksh, "prepare_pdf", lambda url, filename: "prepped.pdf")
+
+    def fake_parse(today, menu, price_on_lhs, filename):
+        menu.add_item("Tomatensuppe", "€2,50 / €3,50", today)
+        return menu
+
+    monkeypatch.setattr(uksh, "parse_pdf", fake_parse)
+    menu = uksh.createMenu("UKSH Bistro", uksh.UKSH_URL, MONDAY_KW51, price_on_lhs=True)
+    assert menu.url == "https://www.uksh.de/m.pdf"
+    assert [i.name for i in menu.items] == ["Tomatensuppe"]
+
+
+def test_create_menu_download_failure_returns_empty_menu(monkeypatch):
+    monkeypatch.setattr(uksh, "find_pdf", lambda url, kw: "https://www.uksh.de/m.pdf")
+
+    def boom(url, filename):
+        raise RuntimeError("download failed")
+
+    monkeypatch.setattr(uksh, "prepare_pdf", boom)
+    menu = uksh.createMenu("MFC Cafeteria", uksh.MFC_URL, MONDAY_KW51, price_on_lhs=True)
+    assert menu.is_empty()
+    assert menu.url == uksh.MFC_URL
+
+
+# ---------------------------------------------------------------- parse_pdf (offline integration)
+
+PRICE_RE = re.compile(r"€\d+,\d+")
+
+
+@pytest.mark.parametrize(
+    "title,filename",
+    [
+        ("MFC Cafeteria", "menu_MFC Cafeteria_51_prepped.pdf"),
+        ("UKSH Bistro", "menu_UKSH Bistro_51_prepped.pdf"),
+    ],
+)
+def test_parse_pdf_on_committed_sample_monday(title, filename):
+    pdf = REPO / filename
+    if not pdf.exists():
+        pytest.skip(f"sample PDF {filename} not in repo")
+    menu = uksh.parse_pdf(
+        MONDAY_KW51, Menu(title, "https://example.org"), True, filename=str(pdf)
+    )
+    assert len(menu.items) == 3
+    names = [" ".join(i.name.split()) for i in menu.items]
+    assert any("Hähnchen Cordon Bleu" in n for n in names)
+    assert any("Königsberger Klopse" in n for n in names)
+    # exactly the veggie column (index 2, veggie_index default) is vegetarian
+    vegetarian = [n for n, i in zip(names, menu.items) if i.vegetarian]
+    assert len(vegetarian) == 1
+    assert "Bergkäsenocken" in vegetarian[0]
+    assert all(PRICE_RE.search(i.price) for i in menu.items)
+    assert all(i.date == MONDAY_KW51 for i in menu.items)
