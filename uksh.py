@@ -103,7 +103,7 @@ def auto_crop_pdf(input_pdf, output_pdf):
     doc.close()
 
 
-def parse_pdf(today, menu, price_on_lhs, filename="menu.pdf", dpi=300, veggie_index=1):
+def parse_pdf(today, menu, price_on_lhs, filename="menu.pdf", dpi=300, veggie_index=2):
     logger.debug(f"parse_pdf")
     weekday = today.weekday()
     with fitz.open(filename) as pdf:
@@ -116,6 +116,9 @@ def parse_pdf(today, menu, price_on_lhs, filename="menu.pdf", dpi=300, veggie_in
         y = ys[weekday]
         cols, xs = extract_menu_cols(rows[weekday])
         for i, (col, x) in enumerate(zip(cols, xs)):
+            # skip weekday title
+            if i == 0:
+                continue
             text, price, is_vegan = extract_text(
                 pil_image, page, x, y, price_on_lhs, dpi=dpi
             )
@@ -145,8 +148,9 @@ def extract_weekday_rows(pil_image):
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
     biggest_rows = get_weekday_boundaries(row_boundaries)
     # manually expand ~70px to include the price row
+    biggest_rows = [(start, end + 70) for start, end in biggest_rows]
     return [
-        pil_image.crop((0, upper, pil_image.width, lower+70))
+        pil_image.crop((0, upper, pil_image.width, lower))
         for (upper, lower) in sorted(biggest_rows)
     ], sorted(biggest_rows)
 
