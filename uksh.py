@@ -191,7 +191,10 @@ def detect_boundaries(image, axis):
             filtered_bounds.append((start, end))
 
     # include gap to next boundary
-    return [(b0[0], b1[0]) for b0, b1 in zip(filtered_bounds, filtered_bounds[1:])]
+    filtered_bounds = [(b0[0], b1[0]) for b0, b1 in zip(filtered_bounds, filtered_bounds[1:])]
+    # re-add the last col to the image border
+    filtered_bounds.append((filtered_bounds[-1][1], i))
+    return filtered_bounds
 
 
 def mode(a):
