@@ -198,3 +198,29 @@ def test_parse_pdf_on_committed_sample_monday(title, filename):
     assert "Bergkäsenocken" in vegetarian[0]
     assert all(PRICE_RE.search(i.price) for i in menu.items)
     assert all(i.date == MONDAY_KW51 for i in menu.items)
+    # Monday's dishes carry no vegan logo.
+    assert not any(i.vegan for i in menu.items)
+
+
+@pytest.mark.parametrize(
+    "title,filename",
+    [
+        ("MFC Cafeteria", "menu_MFC Cafeteria_51_prepped.pdf"),
+        ("UKSH Bistro", "menu_UKSH Bistro_51_prepped.pdf"),
+    ],
+)
+@pytest.mark.parametrize(
+    "day,vegan_name",
+    [
+        (datetime.date(2026, 12, 15), "Pilzgulasch"),      # Tuesday
+        (datetime.date(2026, 12, 17), "Kürbis-Lauchcurry"),  # Thursday
+    ],
+)
+def test_parse_pdf_detects_vegan_symbol(title, filename, day, vegan_name):
+    pdf = REPO / filename
+    if not pdf.exists():
+        pytest.skip(f"sample PDF {filename} not in repo")
+    menu = uksh.parse_pdf(day, Menu(title, "https://example.org"), True, filename=str(pdf))
+    vegan = [i.name for i in menu.items if i.vegan]
+    assert len(vegan) == 1
+    assert vegan_name in vegan[0]
