@@ -97,6 +97,9 @@ def auto_crop_pdf(input_pdf, output_pdf):
             r = fitz.Rect(block["bbox"])
             new_rect.include_rect(r)
 
+        # exclude everything below following text
+        end_rect = page.search_for("Änderungen vorbehalten")
+        new_rect.y1 = end_rect[0].y0
         # Update page cropbox
         page.set_cropbox(new_rect)
     doc.save(output_pdf)
