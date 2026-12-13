@@ -1,6 +1,7 @@
 import pathlib
 from logging import getLogger
 import functools
+from collections import namedtuple
 
 logger = getLogger(__name__)
 import calendar
@@ -155,8 +156,9 @@ def preprocessImage(page, dpi=300):
 def extract_weekday_rows(pil_image):
     logger.debug(f"extract_weekday_rows {pil_image}")
     row_boundaries = detect_boundaries(np.asarray(pil_image), 1)
-    w, h = Image.open("veggie_symbol.png").size
-    biggest_rows = sorted(get_weekday_boundaries(row_boundaries, h * 2))
+    # Assume weekday rows to be the tallest rows, roughly the same size
+    tallest_row = max(end - start for start, end in row_boundaries)
+    biggest_rows = sorted(get_weekday_boundaries(row_boundaries, tallest_row * 0.7))
     return [
         pil_image.crop((0, upper, pil_image.width, lower))
         for (upper, lower) in biggest_rows
@@ -165,9 +167,7 @@ def extract_weekday_rows(pil_image):
 
 def extract_menu_cols(row):
     logger.debug(f"extract_menu_cols {row}")
-    col_boundaries = detect_boundaries(np.asarray(row), 0)
-    w, h = Image.open("veggie_symbol.png").size
-    biggest_cols = sorted(get_weekday_boundaries(col_boundaries, w * 4))
+    biggest_cols = sorted(detect_boundaries(np.asarray(row), 0))
     return [
         row.crop((left, 0, right, row.height))
         for (left, right) in biggest_cols
@@ -184,16 +184,31 @@ def detect_boundaries(image, axis):
     logger.debug(f"detect_boundaries {axis}")
     # mode = most common grayvalue along axis
     modes = np.apply_along_axis(mode, axis, image)
-    previous_pixel = modes[0]
-    boundaries = [0]
-    for i, current_pixel in enumerate(modes):
+
+    # find mode-steps, which correspond to edges
+    # Everything between edges is a run
+    Run = namedtuple("Run", ["s", "e", "v"])
+    runs = []
+    start = 0
+    for end in range(1, len(modes)):
         # has to be > 1% of 256 grayvalues more different
-        if abs(int(previous_pixel) - int(current_pixel)) > 3:
-            # ignore small rows/cols (1% of image size)
-            if i > boundaries[-1] + 0.01 * len(modes):
-                boundaries.append(i)
-            previous_pixel = current_pixel
-    boundaries.append(i)
+        if abs(int(modes[end]) - int(modes[start])) > 3:
+            runs.append(Run(start, end, int(modes[start])))
+            start = end
+    runs.append(Run(start, end, int(modes[start])))
+
+    # ignore small rows/cols: 1% of image size
+    core = [k for k, r in enumerate(runs) if r.e - r.s > 0.01 * len(modes)]
+
+    boundaries = [0]
+    for i, j in zip(core, core[1:]):
+        # between are the small assorted runs
+        between = runs[i + 1:j]
+        if runs[i].v != runs[j].v:
+            boundaries.append(runs[j].s)
+        elif is_separator_strip(between, runs[i].v):
+            boundaries.append(between[0].s)
+    boundaries.append(len(modes) - 1)
 
     # remove white ones
     filtered_bounds = []
@@ -204,13 +219,23 @@ def detect_boundaries(image, axis):
     # include gap to next boundary
     filtered_bounds = [(b0[0], b1[0]) for b0, b1 in zip(filtered_bounds, filtered_bounds[1:])]
     # re-add the last col to the image border
-    filtered_bounds.append((filtered_bounds[-1][1], i))
+    filtered_bounds.append((filtered_bounds[-1][1], len(modes) - 1))
     return filtered_bounds
 
 
 def mode(a):
     u, c = np.unique(a, return_counts=True)
     return u[c.argmax()]
+
+
+def is_separator_strip(between, background):
+    """True if the runs between two same-background core runs form a single
+    excursion away from that background (a separator strip), rather than
+    repeatedly leaving and returning to it (logos inside a cell)."""
+    if not between:
+        return False
+    not_bg = [k for k, run in enumerate(between) if run.v != background]
+    return bool(not_bg) and not_bg[-1] - not_bg[0] + 1 == len(not_bg)
 
 
 def is_predominantly_white(image, axis, start, end):

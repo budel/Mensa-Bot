@@ -32,6 +32,21 @@ def test_get_weekday_boundaries_applies_strict_threshold():
     assert uksh.get_weekday_boundaries(boundaries, 50) == [(50, 101)]
 
 
+def test_detect_boundaries_logo_artefact_is_not_a_boundary():
+    # Column-constant profile (width 1000): cell background 200, a single
+    # 5px white separator at 300, then repeated white excursions inside
+    # the second cell from 602 on (as the BIO/vegan logos produce when
+    # they flip the per-column mode). Only the separator is a boundary;
+    # the second cell must extend to the image edge.
+    segments = [(0, 300, 200), (300, 305, 255), (305, 600, 200),
+                (600, 603, 255), (603, 608, 200), (608, 611, 255),
+                (611, 616, 200), (616, 619, 255), (619, 1000, 200)]
+    image = np.full((40, 1000), 255, np.uint8)
+    for start, end, value in segments:
+        image[:, start:end] = value
+    assert uksh.detect_boundaries(image, 0) == [(0, 300), (300, 999)]
+
+
 def test_is_predominantly_white():
     image = np.full((100, 100), 255, np.uint8)
     image[40:60] = 0
