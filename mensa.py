@@ -30,7 +30,6 @@ def getMenu(today, name, location, url):
         menu_dicts = [m for m in menu_dicts if m["location"]["code"] == location and m["date"] == day and m["language"]["code"] == "de"]
     except:
         logger.debug(f"Failed to download {url}")
-        menu.add_item(f"Fehler beim Holen von {url}", "", today)
         return menu
 
     for meal in menu_dicts:

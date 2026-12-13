@@ -28,6 +28,9 @@ It fetches the last week from github.io.
 
 Two github actions, configured in `.github/workflows/` do exactly that.
 
+The "Get menus and deploy" action additionally runs `check_menus.py` after
+parsing to check if a menu is empty and send an alert to the alert webhook.
+
 ## Thanks
 
 - [@Draculente](https://github.com/Draculente) for the [Mensa-API](https://github.com/Draculente/mensa-api)

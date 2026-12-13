@@ -81,20 +81,18 @@ class TestGetMenu:
         stub_fetch(monkeypatch, [meal(prices=(0, 0, 0))])
         assert mensa.getMensaMenu(TODAY).items[0].price == ""
 
-    def test_fetch_failure_yields_single_error_item(self, monkeypatch):
+    def test_fetch_failure_yields_empty_menu(self, monkeypatch):
         def boom():
             raise RuntimeError("network down")
         monkeypatch.setattr(mensa, "fetch_mensa", boom)
         menu = mensa.getMensaMenu(TODAY)
-        assert len(menu.items) == 1
-        assert mensa.MENSA_URL in menu.items[0].name
+        assert menu.is_empty()
         assert menu.title == "Studenten Mensa"
 
-    def test_malformed_payload_yields_error_item(self, monkeypatch):
+    def test_malformed_payload_yields_empty_menu(self, monkeypatch):
         monkeypatch.setattr(mensa, "fetch_mensa", lambda: "not json {")
         menu = mensa.getMensaMenu(TODAY)
-        assert len(menu.items) == 1
-        assert mensa.MENSA_URL in menu.items[0].name
+        assert menu.is_empty()
 
     def test_no_meals_that_day_is_empty_not_error(self, monkeypatch):
         stub_fetch(monkeypatch, [meal(date="2026-12-25", name="Weihnachten")])
