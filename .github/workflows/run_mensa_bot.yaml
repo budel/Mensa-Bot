@@ -26,11 +26,11 @@ jobs:
         run: nix develop .#mensa-api --command bash -c "cd fetch_mensa; cargo build"
       - name: Run Mensa Bot
         run: nix develop --command python3 parse_menus.py
-      - name: Alert on empty menus (current week)
+      - name: Alert on empty menus
         run: nix develop --command python3 check_menus.py
         continue-on-error: true
         env:
-          TEAMS_ALERT_WEBHOOK: ${{ secrets.TEAMS_ALERT_WEBHOOK }}
+          ALERT_WEBHOOK: ${{ secrets.ALERT_WEBHOOK }}
       - name: Upload log
         uses: actions/upload-artifact@v4
         with:
