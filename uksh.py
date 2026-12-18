@@ -245,12 +245,22 @@ def is_predominantly_white(image, axis, start, end):
         return mode(image[start:end]) > 230
 
 
+def price_from_text(text):
+    price_re = re.compile(r"€\s*(\d+,\d\d)\s*/\s*€\s*(\d+,\d\d)")
+    match = price_re.search(text or "")
+    if match is None:
+        return None
+    return f"€{match.group(1)} / €{match.group(2)}"
+
+
 def extract_text(pil_image, page, x, y, price_on_lhs, dpi=300):
     logger.debug(f"extract_text")
     f = 72 / dpi
     rect = pymupdf.Rect(x[0] * f, y[0] * f, x[1] * f, y[1] * f)
     text = page.get_text(sort=True, clip=rect)
-    price = get_price(pil_image, x, y, price_on_lhs, dpi=dpi)
+    price = price_from_text(text)
+    if price is None:
+        price = get_price(pil_image, x, y, price_on_lhs, dpi=dpi)
     is_vegan = get_veggie_by_symbol(pil_image, x, y, dpi=dpi)
     return filter_text(text), price, is_vegan
 
@@ -259,23 +269,25 @@ def get_price(pil_image, x, y, price_on_lhs, dpi=300):
     logger.debug(f"get_price")
     xNew = [x[0], (x[0] + x[1]) / 2.0] if price_on_lhs else [(x[0] + x[1]) / 2.0, x[1]]
     cell = pil_image.crop((xNew[0], y[1] - 0.2 * dpi, xNew[1], y[1]))
-    text = pytesseract.image_to_string(
-        cell,
-        lang="Netto",
-        config=f"--tessdata-dir {pathlib.Path(__file__).parent.resolve()} --psm 7 -c tessedit_char_whitelist=0123456789,/€",
-    )
-    text = text.replace(" ", "").replace("/", " / ")
-    if re.match(r"€\d+,\d\d \/ €\d+,\d\d", text):
-        return text
-    else:
-        # Fallback to Legacy engine only
-        text = pytesseract.image_to_string(
-            cell,
-            lang="deu",
-            config=f"--tessdata-dir {pathlib.Path(__file__).parent.resolve()} --oem 0 --psm 7 -c tessedit_char_whitelist=0123456789,/€",
-        )
-        text = text.replace(" ", "").replace("/", " / ")
-        return text
+    tessdata_dir = pathlib.Path(__file__).parent.resolve()
+    # also test with ignored separatorline at the top
+    trimmed = cell.crop((0, cell.height // 6, cell.width, cell.height))
+    candidates = []
+    for image in (cell, trimmed):
+        for lang, oem in (("Netto", None), ("deu", 0)):
+            extra = f"--oem {oem} " if oem is not None else ""
+            text = pytesseract.image_to_string(
+                image,
+                lang=lang,
+                config=f"--tessdata-dir {tessdata_dir} {extra}--psm 7 -c tessedit_char_whitelist=0123456789,/€",
+            )
+            logger.debug(f"get_price {lang} oem={oem}: {text!r}")
+            candidates.append(text)
+            price = price_from_text(text)
+            if price is not None:
+                return price
+    logger.warning(f"get_price: no candidate matched: {candidates!r}")
+    return ""
 
 
 def get_veggie_by_symbol(pil_image, x, y, dpi=300):

@@ -218,6 +218,49 @@ def test_parse_pdf_on_committed_sample_monday(title, filename):
 
 
 @pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("€ 6,50  / € 8,65                      kcal 1009 / kJ 4224", "€6,50 / €8,65"),
+        ("€ 6,50 /€ 8,65", "€6,50 / €8,65"),  # UKSH Bistro layout
+        ("€9,40 / €12,50", "€9,40 / €12,50"),
+        ("kcal 1009 / kJ 4224", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_price_from_text(text, expected):
+    assert uksh.price_from_text(text) == expected
+
+
+def test_get_price_returns_empty_instead_of_unvalidated_ocr_garbage(monkeypatch):
+    # Regression 2026-12-18: Netto read "€650/€8,65" (comma lost, regex
+    # failed), then the unvalidated Legacy result "5587 / €8,55" was
+    # published as the Schmorgulasch price. No candidate matching the
+    # price pattern must yield "" rather than garbage digits.
+    replies = iter(["€650/€8,65\n", "5587/€8,55\n", "€650/€865\n", "5587/€8,55\n"])
+    monkeypatch.setattr(
+        uksh.pytesseract, "image_to_string", lambda *a, **kw: next(replies)
+    )
+    from PIL import Image
+
+    assert uksh.get_price(Image.new("L", (100, 60)), (0, 100), (0, 60), True) == ""
+
+
+def test_get_price_accepts_canonical_ocr_match_and_trims_newline(monkeypatch):
+    monkeypatch.setattr(
+        uksh.pytesseract,
+        "image_to_string",
+        lambda *a, **kw: "€ 6,50 / € 8,65\n",
+    )
+    from PIL import Image
+
+    assert (
+        uksh.get_price(Image.new("L", (100, 60)), (0, 100), (0, 60), True)
+        == "€6,50 / €8,65"
+    )
+
+
+@pytest.mark.parametrize(
     "title,filename",
     [
         ("MFC Cafeteria", "menu_MFC Cafeteria_51_prepped.pdf"),
@@ -239,3 +282,28 @@ def test_parse_pdf_detects_vegan_symbol(title, filename, day, vegan_name):
     vegan = [i.name for i in menu.items if i.vegan]
     assert len(vegan) == 1
     assert vegan_name in vegan[0]
+
+
+@pytest.mark.parametrize(
+    "title,filename",
+    [
+        ("MFC Cafeteria", "menu_MFC Cafeteria_51_prepped.pdf"),
+        ("UKSH Bistro", "menu_UKSH Bistro_51_prepped.pdf"),
+    ],
+)
+def test_parse_pdf_friday_schmorgulasch_price(title, filename):
+    # Regression: on Fri 2026-12-18 the MFC price was published as
+    # "5587 / €8,55" although the PDF says € 6,50 / € 8,65.
+    pdf = REPO / filename
+    if not pdf.exists():
+        pytest.skip(f"sample PDF {filename} not in repo")
+    menu = uksh.parse_pdf(
+        datetime.date(2026, 12, 18),
+        Menu(title, "https://example.org"),
+        True,
+        filename=str(pdf),
+    )
+    schmorgulasch = [i for i in menu.items if "Schmorgulasch" in i.name]
+    assert len(schmorgulasch) == 1
+    assert schmorgulasch[0].price == "€6,50 / €8,65"
+    assert all(i.price == i.price.strip() for i in menu.items)
